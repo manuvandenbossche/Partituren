@@ -1,0 +1,254 @@
+<!doctype html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Partituren zoeken</title>
+<script src="https://cdn.jsdelivr.net/npm/@azure/msal-browser@3.27.0/lib/msal-browser.min.js"></script>
+<style>
+:root{--bg:#f6f5f2;--card:#fff;--ink:#1d1d1b;--muted:#6b6a66;--line:#e3e1dc;--accent:#8a3b12;--accent-bg:#f6e7dd;}
+@media (prefers-color-scheme:dark){:root{--bg:#161615;--card:#1f1f1d;--ink:#eceae5;--muted:#a19f99;--line:#33322f;--accent:#f0a273;--accent-bg:#3a2619;}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
+header{padding:20px 16px 8px;max-width:1100px;margin:auto}
+.top{display:flex;align-items:center;gap:12px;margin:0 0 12px}
+h1{font-size:22px;margin:0}
+.who{margin-left:auto;font-size:13px;color:var(--muted)}
+.search{display:flex;gap:8px;flex-wrap:wrap}
+input[type=search]{flex:1 1 240px;font-size:18px;padding:12px 14px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink)}
+.chk{display:flex;align-items:center;gap:6px;padding:0 6px;font-size:15px;color:var(--muted);cursor:pointer}
+.seg{display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--card)}
+.seg button{border:0;background:none;color:var(--ink);padding:0 14px;font-size:15px;cursor:pointer;min-height:44px}
+.seg button.on{background:var(--accent);color:#fff}
+main{max-width:1100px;margin:auto;padding:8px 16px 40px;display:grid;grid-template-columns:320px 1fr;gap:16px}
+@media (max-width:760px){main{grid-template-columns:1fr}.list{max-height:40vh!important}}
+.list{background:var(--card);border:1px solid var(--line);border-radius:12px;overflow:auto;align-self:start;max-height:calc(100vh - 150px)}
+.list button{display:flex;gap:10px;width:100%;text-align:left;border:0;border-bottom:1px solid var(--line);background:none;color:var(--ink);padding:12px 14px;font-size:16px;cursor:pointer}
+.list button.on{background:var(--accent-bg)}
+.nr{color:var(--muted);font-variant-numeric:tabular-nums;min-width:3em}
+.meta{display:block;font-size:13px;color:var(--muted)}
+.dot{margin-left:auto;font-size:12px;color:var(--accent);white-space:nowrap}
+.count{padding:8px 14px;font-size:13px;color:var(--muted);border-bottom:1px solid var(--line)}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 18px;min-height:200px}
+.panel h2{margin:0 0 4px;font-size:22px}
+.sub{color:var(--muted);margin:0 0 14px;font-size:14px}
+.info{margin:0 0 6px;font-size:15px}
+.fam{margin:14px 0 4px;font-size:13px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}
+.parts{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:6px}
+a.part{display:block;padding:10px 12px;border:1px solid var(--line);border-radius:8px;color:var(--ink);text-decoration:none}
+a.part:hover{border-color:var(--accent);background:var(--accent-bg)}
+a.part small{color:var(--muted)}
+.score a.part{border-color:var(--accent)}
+.empty,.paper{color:var(--muted)}
+.paper{padding:14px;border:1px dashed var(--line);border-radius:8px}
+.center{max-width:460px;margin:12vh auto;text-align:center;padding:0 16px}
+.btn{font-size:17px;padding:12px 22px;border-radius:10px;border:0;background:var(--accent);color:#fff;cursor:pointer}
+.err{color:#b3261e;white-space:pre-wrap}
+</style>
+</head>
+<body>
+<div id="gate" class="center"><h1>Partituren zoeken</h1><p class="empty" id="gatemsg">Laden…</p></div>
+<div id="app" hidden>
+<header>
+  <div class="top"><h1>Partituren zoeken</h1><span class="who" id="who"></span></div>
+  <div class="search">
+    <input id="q" type="search" placeholder="Titel, componist of nummer…">
+    <input id="iq" type="search" placeholder="Instrument (bv. klarinet, hoorn)">
+    <label class="chk"><input type="checkbox" id="dig"> Alleen digitaal</label>
+    <div class="seg" id="fmt"><button data-f="">Alle</button><button data-f="A4" class="on">A4</button><button data-f="A3">A3</button></div>
+  </div>
+</header>
+<main>
+  <div class="list" id="list"></div>
+  <section class="panel" id="panel"><p class="empty">Kies een stuk.</p></section>
+</main>
+</div>
+<script>
+// ---------- Instellingen (in te vullen na de app-registratie) ----------
+const CONFIG = {
+  tenantId: 'c998093f-a8e6-4aad-94c9-fd79934828dc',
+  clientId: 'f8980c9c-5bef-413a-9030-884ca3f06835',
+  // Deellink naar de map "Muziekstuk - Anmusa - Database" in SharePoint
+  shareLink: 'https://anmusa.sharepoint.com/:f:/s/Anmusa-Database/IgDCiOnLMZUCTKGkZ94Nu18LAZ3M9duydJKo0N64dt7eqBo?e=xAvC70',
+  excelPath: '0000_Lijst/0000_Muziekstukken.xlsx',
+  sheet: 'Pivot',
+};
+// -----------------------------------------------------------------------
+const GRAPH = 'https://graph.microsoft.com/v1.0';
+const SCOPES = ['Files.Read.All', 'Sites.Read.All'];
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const norm = s => (s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+const pad = v => String(v).padStart(4, '0');
+
+let pca, account;
+async function token() {
+  try { return (await pca.acquireTokenSilent({ scopes: SCOPES, account })).accessToken; }
+  catch (e) { await pca.acquireTokenRedirect({ scopes: SCOPES, account }); throw e; }
+}
+async function g(path) {
+  const r = await fetch(path.startsWith('http') ? path : GRAPH + path, { headers: { Authorization: 'Bearer ' + await token() } });
+  if (!r.ok) throw new Error(`Graph ${r.status}: ${(await r.text()).slice(0, 300)}`);
+  return r.json();
+}
+async function gAll(path) {
+  let out = [], next = path;
+  while (next) { const j = await g(next); out = out.concat(j.value || []); next = j['@odata.nextLink']; }
+  return out;
+}
+const enc = p => p.split('/').map(encodeURIComponent).join('/');
+
+// ---------- Instrumentherkenning ----------
+const FAM = [
+  ['Directie/score', /directie|score|conductor|partituur/], ['Piccolo', /pic+olo/], ['Fluit', /flute|fluit|flauto/],
+  ['Hobo', /oboe|hobo|english horn|cor anglais/], ['Fagot', /bassoon|fagot/], ['Klarinet', /clarinet|klarinet/],
+  ['Saxofoon', /sax/], ['Bugel', /flugel|bugel/], ['Trompet/cornet', /trumpet|trompet|cornet|klaroen|clairon/],
+  ['Hoorn', /horn|hoorn|homs/], ['Trombone', /trombone|tbn|trb/], ['Euphonium/bariton', /euphonium|baritone|bariton|barinton/],
+  ['Tuba/bas', /tuba|\bbass(es)?\b|\bbas\b|stringbas|string bass|contrabass|e-bass|bass guitar/],
+  ['Slagwerk', /percussion|slagwerk|drum|timpani|pauken|mallet|xylo|glock|vibra|cymbal|toms|caisse|snare|bongo/],
+  ['Piano/toetsen', /piano|keyboard|synth/], ['Gitaar', /guitar|gitaar/], ['Zang', /vocal|zang|voice|chorus|koor/],
+];
+const ORDER = FAM.map(f => f[0]).concat('Overig');
+const family = s => { s = norm(s); for (const [f, re] of FAM) if (re.test(s)) return f; return 'Overig'; };
+function parseName(name, title) {
+  let base = name.replace(/\.pdf$/i, ''), num = null;
+  const m = base.match(/^(\d+)\s*[._\-]?\s*/);
+  if (m) { num = +m[1]; base = base.slice(m[0].length); }
+  const t = title.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\s+/g, '\\s+');
+  base = base.replace(new RegExp('\\s*-?\\s*' + t + 's?\\s*-?\\s*', 'ig'), ' ')
+             .replace(/[\s\-]*A[34]\b/gi, '').replace(/\s+/g, ' ').replace(/^[\s\-_.]+|[\s\-_.]+$/g, '');
+  return { num, instr: base || (num != null ? 'Partij ' + String(num).padStart(2, '0') : name) };
+}
+
+// ---------- Data ----------
+let pieces = [], folders = {}, driveId, rootId, sel = null, fmt = 'A4';
+const cache = {};
+async function load() {
+  const shareId = 'u!' + btoa(unescape(encodeURIComponent(CONFIG.shareLink))).replace(/=+$/, '').replace(/\//g, '_').replace(/\+/g, '-');
+  const root = await g(`/shares/${shareId}/driveItem?$select=id,name,parentReference`);
+  driveId = root.parentReference.driveId;
+  rootId = root.id;
+  const [kids, xl] = await Promise.all([
+    gAll(`/drives/${driveId}/items/${rootId}/children?$top=999&$select=id,name,folder`),
+    g(`/drives/${driveId}/items/${rootId}:/${enc(CONFIG.excelPath)}:/workbook/worksheets('${CONFIG.sheet}')/usedRange(valuesOnly=true)?$select=values`),
+  ]);
+  for (const k of kids) {
+    const m = k.folder && k.name.match(/^(\d+)_(.*)$/);
+    if (m && +m[1] > 0) folders[String(+m[1])] = { id: k.id, title: m[2], n: k.folder.childCount };
+  }
+  const rows = xl.values, head = rows[0].map(h => norm(String(h)));
+  const col = n => head.indexOf(n);
+  const clean = v => { const s = String(v ?? '').replace(/_x000D_/g, ' ').replace(/"/g, '').trim(); return /^[-.\s/]*$/.test(s) ? '' : s.replace(/\s*\/\s*/g, ' / ').replace(/^[\s/]+|[\s/]+$/g, ''); };
+  const seen = new Set();
+  for (const r of rows.slice(1)) {
+    const id = parseInt(r[col('piece_id')]); if (!id) continue;
+    seen.add(String(id));
+    pieces.push({ v: String(id), t: clean(r[col('titel')]), c: clean(r[col('componist')]), a: clean(r[col('arrangeur')]), p: clean(r[col('uitgever')]), o: clean(r[col('note')]) });
+  }
+  for (const [v, f] of Object.entries(folders)) if (!seen.has(v)) pieces.push({ v, t: f.title, c: '', a: '', p: '', o: 'Staat niet in de Excel-lijst' });
+  pieces.sort((a, b) => a.v - b.v);
+  pieces.forEach(p => p.k = norm([p.t, p.c, p.a, p.o].join(' ')));
+}
+const digital = v => folders[v] && folders[v].n > 0;
+
+async function listTree(id, rel) {
+  const kids = await gAll(`/drives/${driveId}/items/${id}/children?$top=999&$select=id,name,folder,file,webUrl`);
+  let out = [];
+  for (const k of kids) {
+    const path = rel ? rel + '/' + k.name : k.name;
+    if (k.folder) out = out.concat(await listTree(k.id, path));
+    else if (/\.pdf$/i.test(k.name)) out.push({ name: k.name, sub: rel, url: k.webUrl });
+  }
+  return out;
+}
+async function pieceFiles(p) {
+  if (cache[p.v]) return cache[p.v];
+  const files = await listTree(folders[p.v].id, '');
+  const bySub = {};
+  files.forEach(f => (bySub[f.sub] = bySub[f.sub] || []).push(f));
+  const out = [];
+  for (const [sub, fs] of Object.entries(bySub)) {
+    const isParts = fs.filter(f => /^\d/.test(f.name)).length >= 5 && !/compress/i.test(sub);
+    if (/compress/i.test(sub)) continue;
+    const fm = /A3/.test(sub) ? 'A3' : /A4/.test(sub) ? 'A4' : '';
+    for (const f of fs) {
+      if (isParts) {
+        const { num, instr } = parseName(f.name, p.t);
+        const fam = family(instr);
+        out.push({ kind: fam === 'Directie/score' ? 'score' : 'part', n: num, i: instr, f: fam, fmt: fm, sub, url: f.url });
+      } else {
+        const label = f.name.replace(/\.pdf$/i, '');
+        out.push({ kind: /directie|score|conductor/i.test(f.name + sub) ? 'score' : 'other', i: label, f: '', fmt: '', sub, url: f.url });
+      }
+    }
+  }
+  return cache[p.v] = out;
+}
+
+// ---------- Weergave ----------
+function renderList() {
+  const q = norm($('q').value).trim(), dig = $('dig').checked, words = q.split(/\s+/).filter(Boolean), qn = q.replace(/^0+/, '');
+  let hits = pieces.filter(p => (!dig || digital(p.v)) && (!q || p.v === qn || words.every(w => p.k.includes(w))));
+  if (/^\d+$/.test(q)) hits.sort((a, b) => (b.v === qn) - (a.v === qn));
+  if (hits.length && !hits.find(p => p.v === sel)) sel = hits[0].v;
+  const shown = hits.slice(0, 150);
+  $('list').innerHTML = `<div class="count">${hits.length} stukken${hits.length > 150 ? ' (eerste 150 getoond)' : ''}</div>` +
+    (shown.map(p => `<button data-v="${p.v}" class="${p.v === sel ? 'on' : ''}"><span class="nr">${pad(p.v)}</span><span>${esc(p.t)}${p.c || p.a ? `<span class="meta">${esc([p.c, p.a && 'arr. ' + p.a].filter(Boolean).join(' · '))}</span>` : ''}</span>${digital(p.v) ? '<span class="dot">● digitaal</span>' : ''}</button>`).join('') || '<p class="empty" style="padding:12px">Niets gevonden.</p>');
+  renderPanel();
+}
+let renderToken = 0;
+async function renderPanel() {
+  const my = ++renderToken, p = pieces.find(x => x.v === sel);
+  if (!p) { $('panel').innerHTML = '<p class="empty">Kies een stuk.</p>'; return; }
+  let h = `<h2>${esc(p.t)}</h2><p class="sub">Archiefnummer ${pad(p.v)}</p>`;
+  h += [p.c && 'Componist: ' + p.c, p.a && 'Arrangeur: ' + p.a, p.p && 'Uitgever: ' + p.p, p.o && 'Notitie: ' + p.o].filter(Boolean).map(x => `<p class="info">${esc(x)}</p>`).join('');
+  if (!digital(p.v)) { $('panel').innerHTML = h + `<p class="paper">Dit stuk is nog niet digitaal. Je vindt het op papier in het archief onder nummer <b>${pad(p.v)}</b>.</p>`; return; }
+  $('panel').innerHTML = h + '<p class="empty">Partijen laden…</p>';
+  let files;
+  try { files = await pieceFiles(p); } catch (e) { if (my === renderToken) $('panel').innerHTML = h + `<p class="err">${esc(e.message)}</p>`; return; }
+  if (my !== renderToken) return;
+  const iq = norm($('iq').value).trim();
+  let parts = files.filter(f => f.kind === 'part');
+  const anyParts = parts.length > 0;
+  const fmts = new Set(parts.map(f => f.fmt).filter(Boolean));
+  if (fmt && fmts.has(fmt)) parts = parts.filter(f => f.fmt === fmt || !f.fmt);
+  if (iq) parts = parts.filter(f => norm(f.i).includes(iq) || norm(f.f).includes(iq));
+  parts.sort((a, b) => (a.n ?? 0) - (b.n ?? 0));
+  const link = f => `<a class="part" href="${esc(f.url)}" target="_blank" rel="noopener">${esc(f.i)}${f.fmt ? ` <small>${f.fmt}</small>` : ''}${f.sub && !f.fmt && f.sub !== 'Parts' ? ` <small>${esc(f.sub)}</small>` : ''}</a>`;
+  if (anyParts) h = h.replace('</p>', ` · ${parts.length} partijen${fmts.size ? ` · formaat: ${fmt && fmts.has(fmt) ? fmt : 'alle'}` : ''}</p>`);
+  const scores = files.filter(f => f.kind === 'score'), other = files.filter(f => f.kind === 'other');
+  if (scores.length) h += `<div class="score"><div class="fam">Directie / score</div><div class="parts">${scores.map(link).join('')}</div></div>`;
+  const by = {}; parts.forEach(f => (by[f.f] = by[f.f] || []).push(f));
+  for (const f of ORDER) if (by[f] && f !== 'Directie/score') h += `<div class="fam">${f}</div><div class="parts">${by[f].map(link).join('')}</div>`;
+  if (anyParts && !parts.length) h += '<p class="empty">Geen partijen gevonden voor dit instrument.</p>';
+  if (other.length) h += `<div class="fam">Andere bestanden</div><div class="parts">${other.map(link).join('')}</div>`;
+  $('panel').innerHTML = h;
+}
+
+// ---------- Start ----------
+(async () => {
+  try {
+    pca = new window.msal.PublicClientApplication({ auth: { clientId: CONFIG.clientId, authority: 'https://login.microsoftonline.com/' + CONFIG.tenantId, redirectUri: location.origin + location.pathname }, cache: { cacheLocation: 'localStorage' } });
+    await pca.initialize();
+    const res = await pca.handleRedirectPromise();
+    account = res?.account || pca.getAllAccounts()[0];
+    if (!account) {
+      $('gatemsg').innerHTML = 'Meld je aan met je Anmusa-account om de partituren te zien.<br><br><button class="btn" id="login">Aanmelden</button>';
+      $('login').onclick = () => pca.loginRedirect({ scopes: SCOPES });
+      return;
+    }
+    $('gatemsg').textContent = 'Bibliotheek laden…';
+    await load();
+    $('who').textContent = account.name || account.username;
+    $('gate').hidden = true; $('app').hidden = false;
+    $('q').addEventListener('input', renderList);
+    $('dig').addEventListener('change', renderList);
+    $('iq').addEventListener('input', renderPanel);
+    $('list').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { sel = b.dataset.v; renderList(); } });
+    $('fmt').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; fmt = b.dataset.f; [...$('fmt').children].forEach(x => x.classList.toggle('on', x === b)); renderPanel(); });
+    renderList(); $('q').focus();
+  } catch (e) { $('gatemsg').innerHTML = `<span class="err">Er ging iets mis:\n${esc(e.message)}</span>`; }
+})();
+</script>
+</body>
+</html>

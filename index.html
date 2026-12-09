@@ -44,6 +44,7 @@ a.part small{color:var(--muted)}
 .center{max-width:460px;margin:12vh auto;text-align:center;padding:0 16px}
 .btn{font-size:17px;padding:12px 22px;border-radius:10px;border:0;background:var(--accent);color:#fff;cursor:pointer}
 .err{color:#b3261e;white-space:pre-wrap}
+.note{font-size:13px;color:var(--muted);margin:0 0 8px}
 </style>
 </head>
 <body>
@@ -55,7 +56,7 @@ a.part small{color:var(--muted)}
     <input id="q" type="search" placeholder="Titel, componist of nummer…">
     <input id="iq" type="search" placeholder="Instrument (bv. klarinet, hoorn)">
     <label class="chk"><input type="checkbox" id="dig"> Alleen digitaal</label>
-    <div class="seg" id="fmt"><button data-f="">Alle</button><button data-f="A4" class="on">A4</button><button data-f="A3">A3</button></div>
+    <div class="seg" id="fmt"><button data-f="" class="on">Alle</button><button data-f="A4">A4</button><button data-f="A3">A3</button></div>
   </div>
 </header>
 <main>
@@ -64,21 +65,25 @@ a.part small{color:var(--muted)}
 </main>
 </div>
 <script>
-// ---------- Instellingen (in te vullen na de app-registratie) ----------
+// ---------- Instellingen ----------
 const CONFIG = {
   tenantId: 'c998093f-a8e6-4aad-94c9-fd79934828dc',
   clientId: 'f8980c9c-5bef-413a-9030-884ca3f06835',
-  // Deellink naar de map "Muziekstuk - Anmusa - Database" in SharePoint
-  shareLink: 'https://anmusa.sharepoint.com/:f:/s/Anmusa-Database/IgDCiOnLMZUCTKGkZ94Nu18LAZ3M9duydJKo0N64dt7eqBo?e=xAvC70',
-  excelPath: '0000_Lijst/0000_Muziekstukken.xlsx',
-  sheet: 'Pivot',
+  // Hoofdbron: SharePoint-site Digitaal
+  siteHost: 'anmusa.sharepoint.com',
+  sitePath: '/sites/Digitaal',
+  catalogusLijst: 'Catalogus_Partituren',   // 1 rij per stuk, sleutel Nr
+  partijenBib: 'Partijen',                  // 1 map per stuk: "0003 Arsenal"
+  // Overgang: oude OneDrive-map "Muziekstuk - Anmusa - Database" (alleen lezen).
+  // Wordt alleen gebruikt voor stukken die nog niet in Partijen staan. Leeg laten ('') om uit te zetten.
+  oudeMap: 'https://anmusa.sharepoint.com/:f:/s/Anmusa-Database/IgDCiOnLMZUCTKGkZ94Nu18LAZ3M9duydJKo0N64dt7eqBo?e=xAvC70',
 };
-// -----------------------------------------------------------------------
+// -----------------------------------
 const GRAPH = 'https://graph.microsoft.com/v1.0';
 const SCOPES = ['Files.Read.All', 'Sites.Read.All'];
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-const norm = s => (s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+const norm = s => String(s ?? '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 const pad = v => String(v).padStart(4, '0');
 
 let pca, account;
@@ -96,63 +101,98 @@ async function gAll(path) {
   while (next) { const j = await g(next); out = out.concat(j.value || []); next = j['@odata.nextLink']; }
   return out;
 }
-const enc = p => p.split('/').map(encodeURIComponent).join('/');
 
-// ---------- Instrumentherkenning ----------
-const FAM = [
-  ['Directie/score', /directie|score|conductor|partituur/], ['Piccolo', /pic+olo/], ['Fluit', /flute|fluit|flauto/],
-  ['Hobo', /oboe|hobo|english horn|cor anglais/], ['Fagot', /bassoon|fagot/], ['Klarinet', /clarinet|klarinet/],
-  ['Saxofoon', /sax/], ['Bugel', /flugel|bugel/], ['Trompet/cornet', /trumpet|trompet|cornet|klaroen|clairon/],
-  ['Hoorn', /horn|hoorn|homs/], ['Trombone', /trombone|tbn|trb/], ['Euphonium/bariton', /euphonium|baritone|bariton|barinton/],
-  ['Tuba/bas', /tuba|\bbass(es)?\b|\bbas\b|stringbas|string bass|contrabass|e-bass|bass guitar/],
-  ['Slagwerk', /percussion|slagwerk|drum|timpani|pauken|mallet|xylo|glock|vibra|cymbal|toms|caisse|snare|bongo/],
-  ['Piano/toetsen', /piano|keyboard|synth/], ['Gitaar', /guitar|gitaar/], ['Zang', /vocal|zang|voice|chorus|koor/],
-];
-const ORDER = FAM.map(f => f[0]).concat('Overig');
-const family = s => { s = norm(s); for (const [f, re] of FAM) if (re.test(s)) return f; return 'Overig'; };
-function parseName(name, title) {
-  let base = name.replace(/\.pdf$/i, ''), num = null;
-  const m = base.match(/^(\d+)\s*[._\-]?\s*/);
-  if (m) { num = +m[1]; base = base.slice(m[0].length); }
-  const t = title.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\s+/g, '\\s+');
-  base = base.replace(new RegExp('\\s*-?\\s*' + t + 's?\\s*-?\\s*', 'ig'), ' ')
-             .replace(/[\s\-]*A[34]\b/gi, '').replace(/\s+/g, ' ').replace(/^[\s\-_.]+|[\s\-_.]+$/g, '');
-  return { num, instr: base || (num != null ? 'Partij ' + String(num).padStart(2, '0') : name) };
+// ---------- Instrumenten (instrumenten.json: Engelse bestandsnaam -> Nederlandse naam) ----------
+let INSTR = [];
+const key = s => norm(s).replace(/[^a-z0-9]/g, '');
+function instrument(raw) {
+  const k = key(raw);
+  let hit = INSTR.find(i => key(i.bestand) === k || key(i.nl) === k || (i.alias || []).some(a => key(a) === k));
+  if (!hit) hit = INSTR.filter(i => i.volgorde > 0 && k.startsWith(key(i.bestand))).sort((a, b) => b.bestand.length - a.bestand.length)[0];
+  return hit || null;
 }
+const SECTIES = ['Directie', 'Hout', 'Saxen', 'Koper', 'Slagwerk', 'Overig', 'Volledig'];
+
+// Oude mappen: vrije bestandsnamen, ruwe herkenning
+const FAM = [
+  ['Directie', /directie|score|conductor|partituur/], ['Hout', /pic+olo|flute|fluit|oboe|hobo|bassoon|fagot|clarinet|klarinet|english horn/],
+  ['Saxen', /sax/], ['Koper', /flugel|bugel|trumpet|trompet|cornet|horn|hoorn|trombone|euphonium|bariton|tuba|\bbass?\b|\bbasses\b/],
+  ['Slagwerk', /percussion|slagwerk|drum|timpani|pauken|mallet|xylo|glock|vibra|cymbal|snare/],
+];
+const oldFam = s => { s = norm(s); for (const [f, re] of FAM) if (re.test(s)) return f; return 'Overig'; };
 
 // ---------- Data ----------
-let pieces = [], folders = {}, driveId, rootId, sel = null, fmt = 'A4';
+let pieces = [], byNr = {}, sel = null, fmt = '';
 const cache = {};
-async function load() {
-  const shareId = 'u!' + btoa(unescape(encodeURIComponent(CONFIG.shareLink))).replace(/=+$/, '').replace(/\//g, '_').replace(/\+/g, '-');
-  const root = await g(`/shares/${shareId}/driveItem?$select=id,name,parentReference`);
-  driveId = root.parentReference.driveId;
-  rootId = root.id;
-  const [kids, xl] = await Promise.all([
-    gAll(`/drives/${driveId}/items/${rootId}/children?$top=999&$select=id,name,folder`),
-    g(`/drives/${driveId}/items/${rootId}:/${enc(CONFIG.excelPath)}:/workbook/worksheets('${CONFIG.sheet}')/usedRange(valuesOnly=true)?$select=values`),
-  ]);
+let partDrive = null, oldDrive = null;
+
+async function loadCatalogus(siteId) {
+  const cols = await gAll(`/sites/${siteId}/lists/${CONFIG.catalogusLijst}/columns?$select=name,displayName`);
+  const nm = {}; cols.forEach(c => { nm[norm(c.displayName)] = c.name; });
+  const f = (fields, label) => { const n = label === 'titel' ? 'Title' : nm[label]; const v = n ? fields[n] : ''; return v == null ? '' : (typeof v === 'object' ? (v.Url || v.Description || '') : String(v).trim()); };
+  const items = await gAll(`/sites/${siteId}/lists/${CONFIG.catalogusLijst}/items?$expand=fields&$top=999`);
+  for (const it of items) {
+    const fl = it.fields, nr = parseInt(f(fl, 'nr')); if (!nr) continue;
+    const p = { v: String(nr), t: f(fl, 'titel') || f(fl, 'title'), c: f(fl, 'componist'), a: f(fl, 'arrangeur'), p: f(fl, 'uitgever'),
+      g: f(fl, 'genre'), m: f(fl, 'moeilijkheid'), s: f(fl, 'status'), o: f(fl, 'opmerkingen') };
+    pieces.push(p); byNr[p.v] = p;
+  }
+}
+async function loadPartijen(siteId) {
+  const d = await g(`/sites/${siteId}/lists/${CONFIG.partijenBib}/drive?$select=id`);
+  const kids = await gAll(`/drives/${d.id}/root/children?$top=999&$select=id,name,folder,webUrl`);
+  partDrive = d.id;
+  for (const k of kids) {
+    const m = k.folder && k.name.match(/^(\d{1,4})\s+(.*)$/);
+    if (!m || !k.folder.childCount) continue;
+    const v = String(+m[1]);
+    if (!byNr[v]) { byNr[v] = { v, t: m[2], c: '', a: '', p: '', o: 'Staat niet in de catalogus' }; pieces.push(byNr[v]); }
+    byNr[v].dig = { src: 'new', id: k.id, url: k.webUrl };
+  }
+}
+async function loadOud() {
+  if (!CONFIG.oudeMap) return;
+  const shareId = 'u!' + btoa(unescape(encodeURIComponent(CONFIG.oudeMap))).replace(/=+$/, '').replace(/\//g, '_').replace(/\+/g, '-');
+  const root = await g(`/shares/${shareId}/driveItem?$select=id,parentReference`);
+  oldDrive = root.parentReference.driveId;
+  const kids = await gAll(`/drives/${oldDrive}/items/${root.id}/children?$top=999&$select=id,name,folder`);
   for (const k of kids) {
     const m = k.folder && k.name.match(/^(\d+)_(.*)$/);
-    if (m && +m[1] > 0) folders[String(+m[1])] = { id: k.id, title: m[2], n: k.folder.childCount };
+    if (!m || +m[1] <= 0 || !k.folder.childCount) continue;
+    const v = String(+m[1]);
+    if (!byNr[v]) { byNr[v] = { v, t: m[2], c: '', a: '', p: '', o: 'Staat niet in de catalogus' }; pieces.push(byNr[v]); }
+    if (!byNr[v].dig) byNr[v].dig = { src: 'old', id: k.id };
   }
-  const rows = xl.values, head = rows[0].map(h => norm(String(h)));
-  const col = n => head.indexOf(n);
-  const clean = v => { const s = String(v ?? '').replace(/_x000D_/g, ' ').replace(/"/g, '').trim(); return /^[-.\s/]*$/.test(s) ? '' : s.replace(/\s*\/\s*/g, ' / ').replace(/^[\s/]+|[\s/]+$/g, ''); };
-  const seen = new Set();
-  for (const r of rows.slice(1)) {
-    const id = parseInt(r[col('piece_id')]); if (!id) continue;
-    seen.add(String(id));
-    pieces.push({ v: String(id), t: clean(r[col('titel')]), c: clean(r[col('componist')]), a: clean(r[col('arrangeur')]), p: clean(r[col('uitgever')]), o: clean(r[col('note')]) });
-  }
-  for (const [v, f] of Object.entries(folders)) if (!seen.has(v)) pieces.push({ v, t: f.title, c: '', a: '', p: '', o: 'Staat niet in de Excel-lijst' });
-  pieces.sort((a, b) => a.v - b.v);
-  pieces.forEach(p => p.k = norm([p.t, p.c, p.a, p.o].join(' ')));
 }
-const digital = v => folders[v] && folders[v].n > 0;
+async function load() {
+  const [list, site] = await Promise.all([
+    fetch('instrumenten.json').then(r => r.json()),
+    g(`/sites/${CONFIG.siteHost}:${CONFIG.sitePath}?$select=id`),
+  ]);
+  INSTR = list.instrumenten;
+  await loadCatalogus(site.id);
+  await loadPartijen(site.id);
+  try { await loadOud(); } catch (e) { console.warn('Oude map niet gelezen:', e.message); }
+  pieces.sort((a, b) => a.v - b.v);
+  pieces.forEach(p => p.k = norm([p.t, p.c, p.a, p.g, p.o].join(' ')));
+}
+const digital = v => !!(byNr[v] && byNr[v].dig);
 
+// Nieuwe structuur: 00_Titel_directie.pdf, NN_Instrument.pdf, 99_Alle_partijen.pdf
+async function filesNew(p) {
+  const kids = await gAll(`/drives/${partDrive}/items/${p.dig.id}/children?$top=999&$select=name,file,webUrl`);
+  return kids.filter(k => k.file && /\.pdf$/i.test(k.name)).map(k => {
+    const m = k.name.replace(/\.pdf$/i, '').match(/^(\d{2})_(.*)$/);
+    const n = m ? +m[1] : null, rest = m ? m[2] : k.name.replace(/\.pdf$/i, '');
+    if (n === 0 || /directie/i.test(rest)) return { kind: 'score', n: 0, i: 'Directie', f: 'Directie', url: k.webUrl };
+    if (n === 99 || /alle_?partijen/i.test(rest)) return { kind: 'all', n: 99, i: 'Alle partijen (volledige scan)', f: 'Volledig', url: k.webUrl };
+    const ins = instrument(rest);
+    return { kind: 'part', n, i: ins ? ins.nl : rest.replace(/_/g, ' '), en: rest.replace(/_/g, ' '), al: ins ? (ins.alias || []).join(' ') : '', f: ins ? ins.sectie : 'Overig', url: k.webUrl };
+  });
+}
+// Oude mappen: submappen (Parts, A3/A4, Scan…) en vrije namen
 async function listTree(id, rel) {
-  const kids = await gAll(`/drives/${driveId}/items/${id}/children?$top=999&$select=id,name,folder,file,webUrl`);
+  const kids = await gAll(`/drives/${oldDrive}/items/${id}/children?$top=999&$select=id,name,folder,file,webUrl`);
   let out = [];
   for (const k of kids) {
     const path = rel ? rel + '/' + k.name : k.name;
@@ -161,28 +201,22 @@ async function listTree(id, rel) {
   }
   return out;
 }
+async function filesOld(p) {
+  const files = (await listTree(p.dig.id, '')).filter(f => !/compress/i.test(f.sub));
+  const title = p.t.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\s+/g, '\\s+');
+  return files.map(f => {
+    let base = f.name.replace(/\.pdf$/i, ''), n = null;
+    const m = base.match(/^(\d+)\s*[._\-]?\s*/); if (m) { n = +m[1]; base = base.slice(m[0].length); }
+    base = base.replace(new RegExp('\\s*-?\\s*' + title + 's?\\s*-?\\s*', 'ig'), ' ').replace(/[\s\-]*A[34]\b/gi, '').replace(/[_\s]+/g, ' ').trim() || f.name;
+    const fm = /A3/.test(f.sub) ? 'A3' : /A4/.test(f.sub) ? 'A4' : '';
+    const ins = instrument(base), fam = ins ? ins.sectie : oldFam(base);
+    const kind = fam === 'Directie' ? 'score' : 'part';
+    return { kind, n, i: ins && ins.volgorde > 0 ? ins.nl + (key(base) !== key(ins.bestand) ? ` (${base})` : '') : base, en: base, f: fam, fmt: fm, sub: f.sub, url: f.url };
+  });
+}
 async function pieceFiles(p) {
-  if (cache[p.v]) return cache[p.v];
-  const files = await listTree(folders[p.v].id, '');
-  const bySub = {};
-  files.forEach(f => (bySub[f.sub] = bySub[f.sub] || []).push(f));
-  const out = [];
-  for (const [sub, fs] of Object.entries(bySub)) {
-    const isParts = fs.filter(f => /^\d/.test(f.name)).length >= 5 && !/compress/i.test(sub);
-    if (/compress/i.test(sub)) continue;
-    const fm = /A3/.test(sub) ? 'A3' : /A4/.test(sub) ? 'A4' : '';
-    for (const f of fs) {
-      if (isParts) {
-        const { num, instr } = parseName(f.name, p.t);
-        const fam = family(instr);
-        out.push({ kind: fam === 'Directie/score' ? 'score' : 'part', n: num, i: instr, f: fam, fmt: fm, sub, url: f.url });
-      } else {
-        const label = f.name.replace(/\.pdf$/i, '');
-        out.push({ kind: /directie|score|conductor/i.test(f.name + sub) ? 'score' : 'other', i: label, f: '', fmt: '', sub, url: f.url });
-      }
-    }
-  }
-  return cache[p.v] = out;
+  if (!cache[p.v]) cache[p.v] = await (p.dig.src === 'new' ? filesNew(p) : filesOld(p));
+  return cache[p.v];
 }
 
 // ---------- Weergave ----------
@@ -198,10 +232,10 @@ function renderList() {
 }
 let renderToken = 0;
 async function renderPanel() {
-  const my = ++renderToken, p = pieces.find(x => x.v === sel);
+  const my = ++renderToken, p = byNr[sel];
   if (!p) { $('panel').innerHTML = '<p class="empty">Kies een stuk.</p>'; return; }
-  let h = `<h2>${esc(p.t)}</h2><p class="sub">Archiefnummer ${pad(p.v)}</p>`;
-  h += [p.c && 'Componist: ' + p.c, p.a && 'Arrangeur: ' + p.a, p.p && 'Uitgever: ' + p.p, p.o && 'Notitie: ' + p.o].filter(Boolean).map(x => `<p class="info">${esc(x)}</p>`).join('');
+  let h = `<h2>${esc(p.t)}</h2><p class="sub">Archiefnummer ${pad(p.v)}${p.s ? ' · ' + esc(p.s) : ''}</p>`;
+  h += [p.c && 'Componist: ' + p.c, p.a && 'Arrangeur: ' + p.a, p.p && 'Uitgever: ' + p.p, p.g && 'Genre: ' + p.g, p.m && 'Moeilijkheid: ' + p.m, p.o && 'Opmerking: ' + p.o].filter(Boolean).map(x => `<p class="info">${esc(x)}</p>`).join('');
   if (!digital(p.v)) { $('panel').innerHTML = h + `<p class="paper">Dit stuk is nog niet digitaal. Je vindt het op papier in het archief onder nummer <b>${pad(p.v)}</b>.</p>`; return; }
   $('panel').innerHTML = h + '<p class="empty">Partijen laden…</p>';
   let files;
@@ -209,19 +243,19 @@ async function renderPanel() {
   if (my !== renderToken) return;
   const iq = norm($('iq').value).trim();
   let parts = files.filter(f => f.kind === 'part');
-  const anyParts = parts.length > 0;
-  const fmts = new Set(parts.map(f => f.fmt).filter(Boolean));
+  const anyParts = parts.length > 0, fmts = new Set(parts.map(f => f.fmt).filter(Boolean));
   if (fmt && fmts.has(fmt)) parts = parts.filter(f => f.fmt === fmt || !f.fmt);
-  if (iq) parts = parts.filter(f => norm(f.i).includes(iq) || norm(f.f).includes(iq));
-  parts.sort((a, b) => (a.n ?? 0) - (b.n ?? 0));
+  if (iq) parts = parts.filter(f => [f.i, f.en, f.al, f.f].some(x => norm(x).includes(iq)));
+  parts.sort((a, b) => (SECTIES.indexOf(a.f) - SECTIES.indexOf(b.f)) || ((a.n ?? 0) - (b.n ?? 0)));
   const link = f => `<a class="part" href="${esc(f.url)}" target="_blank" rel="noopener">${esc(f.i)}${f.fmt ? ` <small>${f.fmt}</small>` : ''}${f.sub && !f.fmt && f.sub !== 'Parts' ? ` <small>${esc(f.sub)}</small>` : ''}</a>`;
-  if (anyParts) h = h.replace('</p>', ` · ${parts.length} partijen${fmts.size ? ` · formaat: ${fmt && fmts.has(fmt) ? fmt : 'alle'}` : ''}</p>`);
-  const scores = files.filter(f => f.kind === 'score'), other = files.filter(f => f.kind === 'other');
-  if (scores.length) h += `<div class="score"><div class="fam">Directie / score</div><div class="parts">${scores.map(link).join('')}</div></div>`;
+  if (anyParts) h = h.replace('</p>', ` · ${parts.length} partijen</p>`);
+  if (p.dig.src === 'old') h += '<p class="note">Oude map: nog niet in de nieuwe structuur.</p>';
+  const top = files.filter(f => f.kind === 'score' || f.kind === 'all');
+  if (top.length) h += `<div class="score"><div class="fam">Directie en volledige scan</div><div class="parts">${top.map(link).join('')}</div></div>`;
   const by = {}; parts.forEach(f => (by[f.f] = by[f.f] || []).push(f));
-  for (const f of ORDER) if (by[f] && f !== 'Directie/score') h += `<div class="fam">${f}</div><div class="parts">${by[f].map(link).join('')}</div>`;
+  for (const s of SECTIES) if (by[s]) h += `<div class="fam">${s}</div><div class="parts">${by[s].map(link).join('')}</div>`;
+  for (const s of Object.keys(by)) if (!SECTIES.includes(s)) h += `<div class="fam">${esc(s)}</div><div class="parts">${by[s].map(link).join('')}</div>`;
   if (anyParts && !parts.length) h += '<p class="empty">Geen partijen gevonden voor dit instrument.</p>';
-  if (other.length) h += `<div class="fam">Andere bestanden</div><div class="parts">${other.map(link).join('')}</div>`;
   $('panel').innerHTML = h;
 }
 

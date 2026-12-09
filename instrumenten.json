@@ -1,0 +1,482 @@
+{
+ "_uitleg": "Vaste instrumentenlijst in harmonie-volgorde. 'bestand' is de schrijfwijze in de bestandsnaam (na NN_), 'nl' is wat muzikanten en dirigent zien, 'alias' zijn varianten die Harmony Splitter of Gemini kan teruggeven. Volgorde = partijnummer-richtlijn.",
+ "instrumenten": [
+  {
+   "volgorde": 0,
+   "bestand": "Directie",
+   "nl": "Directie",
+   "sectie": "Directie",
+   "alias": [
+    "Conductor",
+    "Full Score",
+    "Score",
+    "Partituur"
+   ]
+  },
+  {
+   "volgorde": 1,
+   "bestand": "Piccolo",
+   "nl": "Piccolo",
+   "sectie": "Hout",
+   "alias": [
+    "Picc"
+   ]
+  },
+  {
+   "volgorde": 2,
+   "bestand": "Flute",
+   "nl": "Fluit",
+   "sectie": "Hout",
+   "alias": [
+    "Flute 1",
+    "Flute 2",
+    "Flutes",
+    "Fl",
+    "Fluit",
+    "Dwarsfluit",
+    "Fluit 1",
+    "Fluit 2"
+   ]
+  },
+  {
+   "volgorde": 3,
+   "bestand": "Oboe",
+   "nl": "Hobo",
+   "sectie": "Hout",
+   "alias": [
+    "Oboe 1",
+    "Oboe 2",
+    "Hobo"
+   ]
+  },
+  {
+   "volgorde": 4,
+   "bestand": "English_Horn",
+   "nl": "Engelse hoorn",
+   "sectie": "Hout",
+   "alias": [
+    "Cor Anglais"
+   ]
+  },
+  {
+   "volgorde": 5,
+   "bestand": "Bassoon",
+   "nl": "Fagot",
+   "sectie": "Hout",
+   "alias": [
+    "Bassoon 1",
+    "Bassoon 2",
+    "Fagot"
+   ]
+  },
+  {
+   "volgorde": 6,
+   "bestand": "Clarinet_Eb",
+   "nl": "Klarinet Es",
+   "sectie": "Hout",
+   "alias": [
+    "Eb Clarinet",
+    "Clarinet Eb",
+    "Es Klarinet"
+   ]
+  },
+  {
+   "volgorde": 7,
+   "bestand": "Clarinet_Bb_1",
+   "nl": "Klarinet Bb 1",
+   "sectie": "Hout",
+   "alias": [
+    "Bb Clarinet 1",
+    "Clarinet 1",
+    "Solo Clarinet",
+    "Klarinet 1",
+    "Klarinet Bb 1",
+    "Klarinet Sib 1",
+    "Clarinette 1"
+   ]
+  },
+  {
+   "volgorde": 8,
+   "bestand": "Clarinet_Bb_2",
+   "nl": "Klarinet Bb 2",
+   "sectie": "Hout",
+   "alias": [
+    "Bb Clarinet 2",
+    "Clarinet 2",
+    "Klarinet 2",
+    "Klarinet Sib 2",
+    "Clarinette 2"
+   ]
+  },
+  {
+   "volgorde": 9,
+   "bestand": "Clarinet_Bb_3",
+   "nl": "Klarinet Bb 3",
+   "sectie": "Hout",
+   "alias": [
+    "Bb Clarinet 3",
+    "Clarinet 3",
+    "Klarinet 3",
+    "Klarinet Sib 3",
+    "Clarinette 3"
+   ]
+  },
+  {
+   "volgorde": 10,
+   "bestand": "Alto_Clarinet",
+   "nl": "Altklarinet Es",
+   "sectie": "Hout",
+   "alias": [
+    "Eb Alto Clarinet"
+   ]
+  },
+  {
+   "volgorde": 11,
+   "bestand": "Bass_Clarinet",
+   "nl": "Basklarinet",
+   "sectie": "Hout",
+   "alias": [
+    "Bb Bass Clarinet"
+   ]
+  },
+  {
+   "volgorde": 12,
+   "bestand": "Alto_Sax_1",
+   "nl": "Altsax 1",
+   "sectie": "Saxen",
+   "alias": [
+    "Eb Alto Saxophone 1",
+    "Alto Sax 1",
+    "Alto Saxophone",
+    "Altsaxofoon 1",
+    "Altsax 1",
+    "Saxofoon alt 1",
+    "Alto 1"
+   ]
+  },
+  {
+   "volgorde": 13,
+   "bestand": "Alto_Sax_2",
+   "nl": "Altsax 2",
+   "sectie": "Saxen",
+   "alias": [
+    "Eb Alto Saxophone 2",
+    "Alto Sax 2",
+    "Altsaxofoon 2",
+    "Altsax 2",
+    "Saxofoon alt 2",
+    "Alto 2"
+   ]
+  },
+  {
+   "volgorde": 14,
+   "bestand": "Tenor_Sax",
+   "nl": "Tenorsax",
+   "sectie": "Saxen",
+   "alias": [
+    "Bb Tenor Saxophone",
+    "Tenor Saxophone",
+    "Tenorsaxofoon",
+    "Tenorsax",
+    "Saxofoon tenor"
+   ]
+  },
+  {
+   "volgorde": 15,
+   "bestand": "Baritone_Sax",
+   "nl": "Baritonsax",
+   "sectie": "Saxen",
+   "alias": [
+    "Eb Baritone Saxophone",
+    "Bari Sax",
+    "Baritonsaxofoon",
+    "Baritonsax"
+   ]
+  },
+  {
+   "volgorde": 16,
+   "bestand": "Trumpet_1",
+   "nl": "Trompet 1",
+   "sectie": "Koper",
+   "alias": [
+    "Bb Trumpet 1",
+    "Cornet 1",
+    "Trompet 1",
+    "Trompet Bb 1",
+    "Cornet Bb 1"
+   ]
+  },
+  {
+   "volgorde": 17,
+   "bestand": "Trumpet_2",
+   "nl": "Trompet 2",
+   "sectie": "Koper",
+   "alias": [
+    "Bb Trumpet 2",
+    "Cornet 2",
+    "Trompet 2",
+    "Trompet Bb 2"
+   ]
+  },
+  {
+   "volgorde": 18,
+   "bestand": "Trumpet_3",
+   "nl": "Trompet 3",
+   "sectie": "Koper",
+   "alias": [
+    "Bb Trumpet 3",
+    "Cornet 3",
+    "Trompet 3",
+    "Trompet Bb 3"
+   ]
+  },
+  {
+   "volgorde": 19,
+   "bestand": "Flugelhorn",
+   "nl": "Bugel",
+   "sectie": "Koper",
+   "alias": [
+    "Bb Flugelhorn",
+    "Bugel"
+   ]
+  },
+  {
+   "volgorde": 20,
+   "bestand": "Horn_F_1",
+   "nl": "Hoorn F 1",
+   "sectie": "Koper",
+   "alias": [
+    "F Horn 1",
+    "Horn 1",
+    "Horn in F 1",
+    "Hoorn 1",
+    "Hoorn F 1"
+   ]
+  },
+  {
+   "volgorde": 21,
+   "bestand": "Horn_F_2",
+   "nl": "Hoorn F 2",
+   "sectie": "Koper",
+   "alias": [
+    "F Horn 2",
+    "Horn 2",
+    "Hoorn 2",
+    "Hoorn F 2"
+   ]
+  },
+  {
+   "volgorde": 22,
+   "bestand": "Horn_Eb",
+   "nl": "Hoorn Es",
+   "sectie": "Koper",
+   "alias": [
+    "Eb Horn",
+    "Hoorn Es"
+   ]
+  },
+  {
+   "volgorde": 23,
+   "bestand": "Trombone_1",
+   "nl": "Trombone 1",
+   "sectie": "Koper",
+   "alias": [
+    "Trombone 1 C",
+    "Trombone 1 BC",
+    "Trombone 1"
+   ]
+  },
+  {
+   "volgorde": 24,
+   "bestand": "Trombone_2",
+   "nl": "Trombone 2",
+   "sectie": "Koper",
+   "alias": [
+    "Trombone 2 C",
+    "Trombone 2 BC",
+    "Trombone 2"
+   ]
+  },
+  {
+   "volgorde": 25,
+   "bestand": "Trombone_3",
+   "nl": "Bastrombone",
+   "sectie": "Koper",
+   "alias": [
+    "Bass Trombone",
+    "Trombone 3",
+    "Bastrombone"
+   ]
+  },
+  {
+   "volgorde": 26,
+   "bestand": "Trombone_Bb_TC",
+   "nl": "Trombone Bb (sleutel G)",
+   "sectie": "Koper",
+   "alias": [
+    "Bb Trombone TC"
+   ]
+  },
+  {
+   "volgorde": 27,
+   "bestand": "Euphonium_BC",
+   "nl": "Euphonium (sleutel F)",
+   "sectie": "Koper",
+   "alias": [
+    "Euphonium",
+    "Baritone BC",
+    "Euphonium C"
+   ]
+  },
+  {
+   "volgorde": 28,
+   "bestand": "Euphonium_Bb_TC",
+   "nl": "Euphonium Bb (sleutel G)",
+   "sectie": "Koper",
+   "alias": [
+    "Bb Euphonium TC",
+    "Baritone TC",
+    "Bariton"
+   ]
+  },
+  {
+   "volgorde": 29,
+   "bestand": "Bass_C",
+   "nl": "Bas C",
+   "sectie": "Koper",
+   "alias": [
+    "Tuba",
+    "Bass",
+    "Tuba C",
+    "Bas C"
+   ]
+  },
+  {
+   "volgorde": 30,
+   "bestand": "Bass_Eb_BC",
+   "nl": "Bas Es (sleutel F)",
+   "sectie": "Koper",
+   "alias": [
+    "Eb Bass BC"
+   ]
+  },
+  {
+   "volgorde": 31,
+   "bestand": "Bass_Eb_TC",
+   "nl": "Bas Es (sleutel G)",
+   "sectie": "Koper",
+   "alias": [
+    "Eb Bass TC",
+    "Eb Tuba",
+    "Bas Es",
+    "Tuba Es"
+   ]
+  },
+  {
+   "volgorde": 32,
+   "bestand": "Bass_Bb_TC",
+   "nl": "Bas Bb (sleutel G)",
+   "sectie": "Koper",
+   "alias": [
+    "Bb Bass TC",
+    "Bb Tuba",
+    "Bas Bb",
+    "Tuba Bb"
+   ]
+  },
+  {
+   "volgorde": 33,
+   "bestand": "String_Bass",
+   "nl": "Contrabas",
+   "sectie": "Overig",
+   "alias": [
+    "Double Bass",
+    "Contrabas"
+   ]
+  },
+  {
+   "volgorde": 34,
+   "bestand": "Timpani",
+   "nl": "Pauken",
+   "sectie": "Slagwerk",
+   "alias": [
+    "Pauken",
+    "Timbales"
+   ]
+  },
+  {
+   "volgorde": 35,
+   "bestand": "Mallets",
+   "nl": "Mallets",
+   "sectie": "Slagwerk",
+   "alias": [
+    "Glockenspiel",
+    "Xylophone",
+    "Vibraphone",
+    "Bells",
+    "Klokkenspel",
+    "Xylofoon"
+   ]
+  },
+  {
+   "volgorde": 36,
+   "bestand": "Percussion_1",
+   "nl": "Slagwerk 1",
+   "sectie": "Slagwerk",
+   "alias": [
+    "Percussion",
+    "Snare Drum",
+    "Percussion 1",
+    "Slagwerk 1",
+    "Slagwerk",
+    "Kleine trom"
+   ]
+  },
+  {
+   "volgorde": 37,
+   "bestand": "Percussion_2",
+   "nl": "Slagwerk 2",
+   "sectie": "Slagwerk",
+   "alias": [
+    "Percussion 2",
+    "Bass Drum",
+    "Cymbals",
+    "Slagwerk 2",
+    "Grote trom"
+   ]
+  },
+  {
+   "volgorde": 38,
+   "bestand": "Drum_Set",
+   "nl": "Drumstel",
+   "sectie": "Slagwerk",
+   "alias": [
+    "Drums",
+    "Drumset"
+   ]
+  },
+  {
+   "volgorde": 39,
+   "bestand": "Piano",
+   "nl": "Piano",
+   "sectie": "Overig",
+   "alias": [
+    "Keyboard"
+   ]
+  },
+  {
+   "volgorde": 40,
+   "bestand": "Harp",
+   "nl": "Harp",
+   "sectie": "Overig",
+   "alias": []
+  },
+  {
+   "volgorde": 99,
+   "bestand": "Alle_partijen",
+   "nl": "Alle partijen",
+   "sectie": "Volledig",
+   "alias": []
+  }
+ ]
+}
